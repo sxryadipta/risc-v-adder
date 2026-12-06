@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Processor-level PPA comparison: original PicoRV32 ALU vs hybrid ALU.
+"""Processor-level PPA comparison: baseline vs hybrid 3B-3C-2B vs pure 8C ALUs.
 
 Run in the same IIC-OSIC-TOOLS environment as Stage B:
   export SKY130_LIB=/tmp/sky130_tt.lib
@@ -7,7 +7,7 @@ Run in the same IIC-OSIC-TOOLS environment as Stage B:
 
 The baseline is derived mechanically from the hybrid core so both designs use
 identical PicoRV32 RTL, parameters, ports, synthesis settings and constraints.
-Only the ADD/SUB implementation differs.
+Only the ADD/SUB implementation differs: inferred baseline, four 8-bit 3B-3C-2B tiles, or four 8-bit CLA (8C) tiles.
 """
 from __future__ import annotations
 
@@ -128,7 +128,7 @@ def main() -> int:
                     default=str(ROOT / "riscv_integration/picorv32_hybrid.v"))
     ap.add_argument("--adder-rtl",
                     default=str(ROOT / "riscv_integration/hybrid_32bit_3B_3C_2B.v"))
-    ap.add_argument("--out", default=str(ROOT / "results/ppa_riscv32.csv"))
+    ap.add_argument("--pure8c-rtl",\n                    default=str(ROOT / "riscv_integration/picorv32_pure8c.v"))\n    ap.add_argument("--pure8c-adder-rtl",\n                    default=str(ROOT / "riscv_integration/pure8c_32bit.v"))\n    ap.add_argument("--out", default=str(ROOT / "results/ppa_riscv32.csv"))
     ap.add_argument("--work", default=str(ROOT / "build/processor_ppa"))
     ap.add_argument("--yosys", default=os.environ.get("YOSYS", "yosys"))
     ap.add_argument("--sta", default=os.environ.get("STA", "sta"))
@@ -163,7 +163,7 @@ def main() -> int:
 
     designs = [
         ("baseline", "picorv32_baseline", baseline_rtl, []),
-        ("hybrid_3B_3C_2B", "picorv32_hybrid", hybrid_path, [adder_path]),
+        ("hybrid_3B_3C_2B", "picorv32_hybrid", hybrid_path, [adder_path]),\n        ("pure_8C", "picorv32_pure8c", pure8c_path, [pure8c_adder_path]),
     ]
     yosys_version = run([args.yosys, "-V"]).strip()
     sta_version = run([args.sta, "-version"]).strip()
