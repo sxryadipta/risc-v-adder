@@ -1,4 +1,4 @@
-# RISC-V integration: PicoRV32 + 8-bit hybrid tiles
+# RISC-V integration: PicoRV32 baseline, hybrid, and pure 8C comparison
 
 This experiment integrates the project's existing 8-bit hybrid configuration
 **3B-3C-2B** into the ADD/SUB datapath of the 32-bit PicoRV32 core.
@@ -27,8 +27,10 @@ It is not claimed to be the optimal 32-bit hybrid partition.
 - `tb_hybrid_alu_adder.v`: directed and 2,000 pseudo-random arithmetic checks.
 - `tb_picorv32_hybrid.v`: small RV32I program that executes ADD and SUB and
   checks the stored results.
-- `scripts/build_riscv_hybrid.py`: regenerates the hybrid RTL from the
-  repository's existing generator.
+- `scripts/build_riscv_hybrid.py`: regenerates the selected hybrid RTL.
+- `scripts/build_riscv_pure8c.py`: generates a pure 8C (8-bit CLA) tile,
+  four-tile 32-bit cascade, ADD/SUB wrapper, and matching picorv32_pure8c core.
+- `tb_picorv32_pure8c.v`: runs the same ADD/SUB instruction test on the pure 8C core.
 - `scripts/run_riscv_integration.sh`: runs both simulations.
 
 ## Run in Codespaces
@@ -58,3 +60,22 @@ the unmodified PicoRV32 baseline and this hybrid version with identical Yosys,
 Liberty, constraints, and top-level settings. Record the exact core parameters
 used. Do not compare these 32-bit processor results directly with the earlier
 8-bit standalone-adder PPA numbers.
+
+
+## Three-way processor PPA comparison
+
+The comparison uses the same 32-bit PicoRV32 core and changes only its ADD/SUB datapath:
+- baseline: original inferred plus/minus operators
+- hybrid_3B_3C_2B: four cascaded 8-bit 3B-3C-2B tiles
+- pure_8C: four cascaded 8-bit CLA tiles
+
+Generate both adder integrations and run the matched synthesis/STA flow:
+
+```bash
+python3 scripts/build_riscv_hybrid.py
+python3 scripts/build_riscv_pure8c.py
+export SKY130_LIB=/tmp/sky130_tt.lib
+python3 scripts/processor_ppa.py
+```
+
+The output results/ppa_riscv32.csv now contains three designs. Keep the same Yosys, OpenSTA, Sky130 Liberty, core parameters, clock period, activity, driver, and load across all three. The reported power is a pre-layout estimate. Inspect the STA reports and confirm the arithmetic cone lies on the critical path before attributing processor timing changes to the adder.
