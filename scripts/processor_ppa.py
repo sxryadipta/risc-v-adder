@@ -112,7 +112,7 @@ link_design {top}
 create_clock -name core_clk -period {period_ns} [get_ports clk]
 set_input_delay 0.0 -clock core_clk [all_inputs -no_clocks]
 set_output_delay 0.0 -clock core_clk [all_outputs]
-set_driving_cell -lib_cell {driver_cell} [remove_from_collection [all_inputs] [get_ports clk]]
+set_driving_cell -lib_cell {driver_cell} [all_inputs -no_clocks]
 set_load {output_load} [all_outputs]
 set_power_activity -input -activity {activity} -duty 0.5
 report_checks -path_delay max -group_path_count 1 -digits 6
