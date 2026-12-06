@@ -1,0 +1,4 @@
+design,top,area_um2,delay_ps,power_uw_est,status,yosys_version,sta_version,clock_period_ns,input_activity,output_load,error
+baseline,picorv32_baseline,77356.6912,12056.192,7837.725803,PASS,"Yosys 0.71 (git sha1 b4c586fd3, Release, GNU /usr/bin/c++ 13.3.0)",3.2.0,10.0,0.5,0.01,
+hybrid_3B_3C_2B,picorv32_hybrid,77335.4208,12252.417,7651.274092,PASS,"Yosys 0.71 (git sha1 b4c586fd3, Release, GNU /usr/bin/c++ 13.3.0)",3.2.0,10.0,0.5,0.01,
+pure_8C,picorv32_pure8c,77912.224,12128.511,7657.830602999999,PASS,"Yosys 0.71 (git sha1 b4c586fd3, Release, GNU /usr/bin/c++ 13.3.0)",3.2.0,10.0,0.5,0.01,
