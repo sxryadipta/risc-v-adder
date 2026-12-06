@@ -61,28 +61,17 @@ def yosys_area(log: str) -> float:
 
 
 def sta_delay_ps(log: str) -> float:
-    # OpenSTA can print separator/blank lines between the label and value.
-    lines = log.splitlines()
-    values: list[float] = []
-    for i, line in enumerate(lines):
-        if re.search(r"data arrival time", line, re.I):
-            for candidate in lines[i + 1:i + 6]:
-                candidate = candidate.strip()
-                if not candidate or set(candidate) <= {"-"}:
-                    continue
-                match = re.fullmatch(r"(-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)", candidate)
-                if match:
-                    values.append(float(match.group(1)))
-                    break
-    if not values:
-        same_line = re.findall(
-            r"data arrival time\s+(-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)",
-            log, re.I)
-        values = [float(v) for v in same_line]
-    if not values:
-        raise ValueError("Could not parse OpenSTA data arrival time; inspect the saved STA log.")
-    return values[-1] * 1000.0
-
+    # OpenSTA prints the path's arrival value on the same line as this label.
+    # Later summary rows may repeat "data arrival time" as a signed slack term;
+    # never scan subsequent lines, which can pick up the clock period instead.
+    matches = re.findall(
+        r"^\s*(-?[0-9]+(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?)\s+data arrival time\s*$",
+        log, re.I | re.M)
+    if not matches:
+        raise ValueError(
+            "Could not parse OpenSTA data arrival time on its label line; "
+            "inspect the saved STA log.")
+    return float(matches[0]) * 1000.0
 
 def sta_power_uw(log: str) -> float:
     rows = [line for line in log.splitlines()
