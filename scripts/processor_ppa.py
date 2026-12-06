@@ -35,51 +35,42 @@ def run(cmd: list[str]) -> str:
 
 
 def make_baseline(hybrid_source: str) -> str:
-    """Undo only the project-specific core rename and ALU substitution."""
-    source, n = re.subn(r"\bmodule\s+picorv32_hybrid\b",
-                        "module picorv32_baseline", hybrid_source, count=1)
-    if n != 1:
+    """Derive the inferred-operator baseline and retain an observable ALU result."""
+    source = hybrid_source
+    module_decl = "module picorv32_hybrid #("
+    if source.count(module_decl) != 1:
         raise ValueError("Could not identify picorv32_hybrid module declaration.")
+    source = source.replace(module_decl, "module picorv32_baseline #(", 1)
 
-    marker = '\\n\\t(* keep = \\"true\\" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;'
-    source, n = re.subn(
-        r"(?m)^(\\s*reg \\[31:0\\] alu_add_sub;)$",
-        lambda m: m.group(1) + marker,
-        source, count=1)
-    if n != 1:
-        raise ValueError("Could not add the baseline ALU provenance marker.")
-    instance = re.compile(
-        r"\n// Project integration: 32-bit add/sub datapath built from four 8-bit\n"
-        r"// 3B-3C-2B hybrid adder tiles\. Subtraction uses B XOR 1 and carry-in 1\.\n"
-        r"wire \[31:0\] hybrid_alu_result;\n"
-        r"riscv_hybrid_alu_adder u_hybrid_alu_adder \(\n"
-        r"    \.a\(reg_op1\),\n"
-        r"    \.b\(reg_op2\),\n"
-        r"    \.sub\(instr_sub\),\n"
-        r"    \.result\(hybrid_alu_result\)\n"
-        r"\);")
-    source, removed = instance.subn("", source, count=1)
-    if removed != 1:
-        raise ValueError("Could not remove the hybrid adder instance for baseline.")
+    declaration = "\treg [31:0] alu_add_sub;"
+    if source.count(declaration) != 1:
+        raise ValueError("Could not identify the ALU result register declaration.")
+    marker_line = '\\n\\t(* keep = "true" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;'
+    source = source.replace(declaration, declaration + marker_line, 1)
 
-    source, replaced = re.subn(
-        r"alu_add_sub\s*<=\s*hybrid_alu_result\s*;",
-        "alu_add_sub <= baseline_alu_result;",
-        source, count=1)
-    if replaced != 1:
-        raise ValueError("Could not restore the baseline registered ADD/SUB expression.")
+    hybrid_instance = """// Project integration: 32-bit add/sub datapath built from four 8-bit
+// 3B-3C-2B hybrid adder tiles. Subtraction uses B XOR 1 and carry-in 1.
+(* keep = "true" *) wire [31:0] hybrid_alu_result;
+riscv_hybrid_alu_adder u_hybrid_alu_adder (
+    .a(reg_op1),
+    .b(reg_op2),
+    .sub(instr_sub),
+    .result(hybrid_alu_result)
+);"""
+    if source.count(hybrid_instance) != 1:
+        raise ValueError("Could not remove the exact hybrid adder instance for baseline.")
+    source = source.replace(hybrid_instance, "", 1)
 
-    source, replaced = re.subn(
-        r"alu_add_sub\s*=\s*hybrid_alu_result\s*;",
-        "alu_add_sub = baseline_alu_result;",
-        source, count=1)
-    if replaced != 1:
-        raise ValueError("Could not restore the baseline combinational ADD/SUB expression.")
+    registered = "alu_add_sub <= hybrid_alu_result;"
+    combinational = "alu_add_sub = hybrid_alu_result;"
+    if source.count(registered) != 1 or source.count(combinational) != 1:
+        raise ValueError("Could not locate both hybrid ALU result assignments.")
+    source = source.replace(registered, "alu_add_sub <= baseline_alu_result;", 1)
+    source = source.replace(combinational, "alu_add_sub = baseline_alu_result;", 1)
 
     if "hybrid_alu_result" in source or "riscv_hybrid_alu_adder" in source:
         raise ValueError("Hybrid adder references remain in generated baseline.")
     return source
-
 
 def parse_area(log: str) -> float:
     matches = re.findall(
@@ -173,7 +164,7 @@ set_driving_cell -lib_cell {driver_cell} [all_inputs -no_clocks]
 set_load {output_load} [all_outputs]
 set_power_activity -input -activity {activity} -duty 0.5
 puts "=== CRITICAL_PATHS_BEGIN ==="
-report_checks -path_delay max -group_path_count 5 -format full_clock_expanded -fields {{slew capacitance input_pin net fanout}} -digits 6
+report_checks -path_delay max -group_path_count 5 -format full_clock_expanded -fields {{slew cap input_pin net fanout}} -digits 6
 puts "=== CRITICAL_PATHS_END ==="
 report_power -digits 9
 exit
