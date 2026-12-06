@@ -87,7 +87,7 @@ riscv_hybrid_alu_adder u_hybrid_alu_adder (
 );"""
 new_block = """// Project integration: 32-bit add/sub datapath built from four pure 8C
 // (8-bit CLA) tiles. Subtraction uses B XOR 1 and carry-in 1.
-wire [31:0] pure8c_alu_result;
+(* keep = "true" *) wire [31:0] pure8c_alu_result;
 riscv_pure8c_alu_adder u_pure8c_alu_adder (
     .a(reg_op1),
     .b(reg_op2),
