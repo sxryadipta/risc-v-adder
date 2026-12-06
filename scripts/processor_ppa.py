@@ -145,9 +145,11 @@ def main() -> int:
             ap.error(f"Executable not found: {exe}")
 
     hybrid_path, adder_path = Path(args.hybrid_rtl), Path(args.adder_rtl)
+    pure8c_path, pure8c_adder_path = Path(args.pure8c_rtl), Path(args.pure8c_adder_rtl)
     if not hybrid_path.is_file() or not adder_path.is_file():
-        ap.error("Hybrid core or generated adder RTL is missing. Run "
-                 "bash scripts/run_riscv_integration.sh first.")
+        ap.error("Hybrid core or generated adder RTL is missing. Run scripts/build_riscv_hybrid.py first.")
+    if not pure8c_path.is_file() or not pure8c_adder_path.is_file():
+        ap.error("Pure 8C core or adder RTL is missing. Run scripts/build_riscv_pure8c.py first.")
 
     lib = Path(args.lib).resolve()
     work = Path(args.work).resolve()
