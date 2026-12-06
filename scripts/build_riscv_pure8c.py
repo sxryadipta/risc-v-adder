@@ -76,16 +76,15 @@ source, n = re.subn(r"\bmodule\s+picorv32_hybrid\b",
 if n != 1:
     raise SystemExit("Could not identify picorv32_hybrid module declaration.")
 
-block_pattern = re.compile(
-    r"// Project integration: 32-bit add/sub datapath built from four 8-bit\\n"
-    r"// 3B-3C-2B hybrid adder tiles\\. Subtraction uses B XOR 1 and carry-in 1\\.\\n"
-    r"(?:\\(\\* keep = \\"true\\" \\*\\) )?wire \\[31:0\\] hybrid_alu_result;\\n"
-    r"riscv_hybrid_alu_adder u_hybrid_alu_adder \\(\\n"
-    r"    \\.a\\(reg_op1\\),\\n"
-    r"    \\.b\\(reg_op2\\),\\n"
-    r"    \\.sub\\(instr_sub\\),\\n"
-    r"    \\.result\\(hybrid_alu_result\\)\\n"
-    r"\\);", re.M)
+old_block = """// Project integration: 32-bit add/sub datapath built from four 8-bit
+// 3B-3C-2B hybrid adder tiles. Subtraction uses B XOR 1 and carry-in 1.
+(* keep = "true" *) wire [31:0] hybrid_alu_result;
+riscv_hybrid_alu_adder u_hybrid_alu_adder (
+    .a(reg_op1),
+    .b(reg_op2),
+    .sub(instr_sub),
+    .result(hybrid_alu_result)
+);"""
 new_block = """// Project integration: 32-bit add/sub datapath built from four pure 8C
 // (8-bit CLA) tiles. Subtraction uses B XOR 1 and carry-in 1.
 (* keep = "true" *) wire [31:0] pure8c_alu_result;
@@ -95,10 +94,9 @@ riscv_pure8c_alu_adder u_pure8c_alu_adder (
     .sub(instr_sub),
     .result(pure8c_alu_result)
 );"""
-match = block_pattern.search(source)
-if not match:
-    raise SystemExit("Could not locate hybrid ALU integration block, including optional keep marker.")
-source = source[:match.start()] + new_block + source[match.end():]
+if source.count(old_block) != 1:
+    raise SystemExit("Could not find the exact marked hybrid ALU integration block.")
+source = source.replace(old_block, new_block, 1)
 source, n_reg = re.subn(r"alu_add_sub\s*<=\s*hybrid_alu_result\s*;",
                          "alu_add_sub <= pure8c_alu_result;", source, count=1)
 source, n_comb = re.subn(r"alu_add_sub\s*=\s*hybrid_alu_result\s*;",
