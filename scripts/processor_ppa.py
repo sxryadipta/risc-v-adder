@@ -45,7 +45,7 @@ def make_baseline(hybrid_source: str) -> str:
     declaration = "\treg [31:0] alu_add_sub;"
     if source.count(declaration) != 1:
         raise ValueError("Could not identify the ALU result register declaration.")
-    marker_line = '\\n\\t(* keep = "true" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;'
+    marker_line = "\n\t(* keep = \"true\" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;"
     source = source.replace(declaration, declaration + marker_line, 1)
 
     hybrid_instance = """// Project integration: 32-bit add/sub datapath built from four 8-bit
@@ -125,16 +125,18 @@ def write_path_summary(log_dir: Path, designs: list[tuple[str, str]]) -> None:
         report_path = log_dir / f"{label}_critical_paths.rpt"
         report = report_path.read_text() if report_path.exists() else ""
         critical = first_path_text(report)
-        start = re.search(r"(?m)^Startpoint:\\s*(.+)$", critical)
-        end = re.search(r"(?m)^Endpoint:\\s*(.+)$", critical)
+        start_line = next((line for line in critical.splitlines() if line.startswith("Startpoint:")), "")
+        start = start_line.partition(":")[2].strip() if start_line else ""
+        end_line = next((line for line in critical.splitlines() if line.startswith("Endpoint:")), "")
+        end = end_line.partition(":")[2].strip() if end_line else ""
         slack = re.search(
             r"(?i)slack\s*\((?:VIOLATED|MET)\)\s*(-?[0-9]+(?:\.[0-9]+)?)",
             critical)
         marker_seen = marker in critical if marker else False
         rows.append({
             "design": label,
-            "startpoint": start.group(1).strip() if start else "",
-            "endpoint": end.group(1).strip() if end else "",
+            "startpoint": start,
+            "endpoint": end,
             "slack_ns": slack.group(1) if slack else "",
             "adder_output_marker": marker,
             "marker_visible_on_critical_path": (
