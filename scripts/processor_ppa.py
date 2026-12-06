@@ -173,7 +173,7 @@ set_driving_cell -lib_cell {driver_cell} [all_inputs -no_clocks]
 set_load {output_load} [all_outputs]
 set_power_activity -input -activity {activity} -duty 0.5
 puts "=== CRITICAL_PATHS_BEGIN ==="
-report_checks -path_delay max -group_path_count 5 -format full_clock_expanded -fields {slew cap input_pin net fanout} -digits 6
+report_checks -path_delay max -group_path_count 5 -format full_clock_expanded -fields {slew capacitance input_pin net fanout} -digits 6
 puts "=== CRITICAL_PATHS_END ==="
 report_power -digits 9
 exit
