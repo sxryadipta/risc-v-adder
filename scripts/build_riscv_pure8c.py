@@ -71,7 +71,7 @@ hybrid_core = ROOT / "riscv_integration" / "picorv32_hybrid.v"
 if not hybrid_core.is_file():
     raise SystemExit("Missing picorv32_hybrid.v; run the hybrid integration build first.")
 source = hybrid_core.read_text()
-source, n = re.subn(r"\\bmodule\\s+picorv32_hybrid\\b",
+source, n = re.subn(r"\bmodule\s+picorv32_hybrid\b",
                     "module picorv32_pure8c", source, count=1)
 if n != 1:
     raise SystemExit("Could not identify picorv32_hybrid module declaration.")
@@ -97,9 +97,9 @@ riscv_pure8c_alu_adder u_pure8c_alu_adder (
 if source.count(old_block) != 1:
     raise SystemExit("Could not find the exact hybrid ALU integration block.")
 source = source.replace(old_block, new_block, 1)
-source, n_reg = re.subn(r"alu_add_sub\\s*<=\\s*hybrid_alu_result\\s*;",
+source, n_reg = re.subn(r"alu_add_sub\s*<=\s*hybrid_alu_result\s*;",
                          "alu_add_sub <= pure8c_alu_result;", source, count=1)
-source, n_comb = re.subn(r"alu_add_sub\\s*=\\s*hybrid_alu_result\\s*;",
+source, n_comb = re.subn(r"alu_add_sub\s*=\s*hybrid_alu_result\s*;",
                          "alu_add_sub = pure8c_alu_result;", source, count=1)
 if n_reg != 1 or n_comb != 1:
     raise SystemExit(f"Expected both ALU assignments; got registered={n_reg}, combinational={n_comb}.")
