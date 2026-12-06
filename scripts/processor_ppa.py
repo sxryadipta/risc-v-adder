@@ -128,7 +128,11 @@ def main() -> int:
                     default=str(ROOT / "riscv_integration/picorv32_hybrid.v"))
     ap.add_argument("--adder-rtl",
                     default=str(ROOT / "riscv_integration/hybrid_32bit_3B_3C_2B.v"))
-    ap.add_argument("--pure8c-rtl",\n                    default=str(ROOT / "riscv_integration/picorv32_pure8c.v"))\n    ap.add_argument("--pure8c-adder-rtl",\n                    default=str(ROOT / "riscv_integration/pure8c_32bit.v"))\n    ap.add_argument("--out", default=str(ROOT / "results/ppa_riscv32.csv"))
+    ap.add_argument("--pure8c-rtl",
+                    default=str(ROOT / "riscv_integration/picorv32_pure8c.v"))
+    ap.add_argument("--pure8c-adder-rtl",
+                    default=str(ROOT / "riscv_integration/pure8c_32bit.v"))
+    ap.add_argument("--out", default=str(ROOT / "results/ppa_riscv32.csv"))
     ap.add_argument("--work", default=str(ROOT / "build/processor_ppa"))
     ap.add_argument("--yosys", default=os.environ.get("YOSYS", "yosys"))
     ap.add_argument("--sta", default=os.environ.get("STA", "sta"))
@@ -165,7 +169,8 @@ def main() -> int:
 
     designs = [
         ("baseline", "picorv32_baseline", baseline_rtl, []),
-        ("hybrid_3B_3C_2B", "picorv32_hybrid", hybrid_path, [adder_path]),\n        ("pure_8C", "picorv32_pure8c", pure8c_path, [pure8c_adder_path]),
+        ("hybrid_3B_3C_2B", "picorv32_hybrid", hybrid_path, [adder_path]),
+        ("pure_8C", "picorv32_pure8c", pure8c_path, [pure8c_adder_path]),
     ]
     yosys_version = run([args.yosys, "-V"]).strip()
     sta_version = run([args.sta, "-version"]).strip()
