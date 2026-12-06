@@ -41,13 +41,13 @@ def make_baseline(hybrid_source: str) -> str:
     if n != 1:
         raise ValueError("Could not identify picorv32_hybrid module declaration.")
 
+    marker = '\\n\\t(* keep = \\"true\\" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;'
     source, n = re.subn(
-        r"(?m)^(\s*reg \[31:0\] alu_add_sub;)$",
-        lambda m: m.group(1) + '\n\t(* keep = "true" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;',
+        r"(?m)^(\\s*reg \\[31:0\\] alu_add_sub;)$",
+        lambda m: m.group(1) + marker,
         source, count=1)
     if n != 1:
         raise ValueError("Could not add the baseline ALU provenance marker.")
-
     instance = re.compile(
         r"\n// Project integration: 32-bit add/sub datapath built from four 8-bit\n"
         r"// 3B-3C-2B hybrid adder tiles\. Subtraction uses B XOR 1 and carry-in 1\.\n"
@@ -173,7 +173,7 @@ set_driving_cell -lib_cell {driver_cell} [all_inputs -no_clocks]
 set_load {output_load} [all_outputs]
 set_power_activity -input -activity {activity} -duty 0.5
 puts "=== CRITICAL_PATHS_BEGIN ==="
-report_checks -path_delay max -group_path_count 5 -format full_clock_expanded -fields {slew capacitance input_pin net fanout} -digits 6
+report_checks -path_delay max -group_path_count 5 -format full_clock_expanded -fields {{slew capacitance input_pin net fanout}} -digits 6
 puts "=== CRITICAL_PATHS_END ==="
 report_power -digits 9
 exit
