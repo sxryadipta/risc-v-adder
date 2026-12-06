@@ -1,0 +1,9 @@
+{
+  "name": "osic-eda",
+  "image": "hpretl/iic-osic-tools:latest",
+  "hostRequirements": {
+    "cpus": 4,
+    "memory": "8gb",
+    "storage": "32gb"
+  }
+}
