@@ -42,8 +42,8 @@ def make_baseline(hybrid_source: str) -> str:
         raise ValueError("Could not identify picorv32_hybrid module declaration.")
 
     source, n = re.subn(
-        r"(?m)^(\\s*reg \\[31:0\\] alu_add_sub;)$",
-        lambda m: m.group(1) + \"\\n\\t(* keep = \\\"true\\\" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;\",
+        r"(?m)^(\s*reg \[31:0\] alu_add_sub;)$",
+        lambda m: m.group(1) + '\n\t(* keep = "true" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;',
         source, count=1)
     if n != 1:
         raise ValueError("Could not add the baseline ALU provenance marker.")
@@ -112,11 +112,11 @@ def parse_power_uw(log: str) -> float:
 
 def extract_critical_paths(log: str) -> str:
     match = re.search(
-        r"=== CRITICAL_PATHS_BEGIN ===\\s*(.*?)\\s*=== CRITICAL_PATHS_END ===",
+        r"=== CRITICAL_PATHS_BEGIN ===\s*(.*?)\s*=== CRITICAL_PATHS_END ===",
         log, re.S)
     if not match:
-        return "ERROR: OpenSTA critical-path report markers were not found.\\n"
-    return match.group(1).strip() + "\\n"
+        return "ERROR: OpenSTA critical-path report markers were not found.\n"
+    return match.group(1).strip() + "\n"
 
 
 def first_path_text(report: str) -> str:
@@ -137,7 +137,7 @@ def write_path_summary(log_dir: Path, designs: list[tuple[str, str]]) -> None:
         start = re.search(r"(?m)^Startpoint:\\s*(.+)$", critical)
         end = re.search(r"(?m)^Endpoint:\\s*(.+)$", critical)
         slack = re.search(
-            r"(?i)slack\\s*\\((?:VIOLATED|MET)\\)\\s*(-?[0-9]+(?:\\.[0-9]+)?)",
+            r"(?i)slack\s*\((?:VIOLATED|MET)\)\s*(-?[0-9]+(?:\.[0-9]+)?)",
             critical)
         marker_seen = marker in critical if marker else False
         rows.append({
