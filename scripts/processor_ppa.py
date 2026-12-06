@@ -41,6 +41,13 @@ def make_baseline(hybrid_source: str) -> str:
     if n != 1:
         raise ValueError("Could not identify picorv32_hybrid module declaration.")
 
+    source, n = re.subn(
+        r"(?m)^(\\s*reg \\[31:0\\] alu_add_sub;)$",
+        lambda m: m.group(1) + \"\\n\\t(* keep = \\\"true\\\" *) wire [31:0] baseline_alu_result = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;\",
+        source, count=1)
+    if n != 1:
+        raise ValueError("Could not add the baseline ALU provenance marker.")
+
     instance = re.compile(
         r"\n// Project integration: 32-bit add/sub datapath built from four 8-bit\n"
         r"// 3B-3C-2B hybrid adder tiles\. Subtraction uses B XOR 1 and carry-in 1\.\n"
@@ -57,14 +64,14 @@ def make_baseline(hybrid_source: str) -> str:
 
     source, replaced = re.subn(
         r"alu_add_sub\s*<=\s*hybrid_alu_result\s*;",
-        "alu_add_sub <= instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;",
+        "alu_add_sub <= baseline_alu_result;",
         source, count=1)
     if replaced != 1:
         raise ValueError("Could not restore the baseline registered ADD/SUB expression.")
 
     source, replaced = re.subn(
         r"alu_add_sub\s*=\s*hybrid_alu_result\s*;",
-        "alu_add_sub = instr_sub ? reg_op1 - reg_op2 : reg_op1 + reg_op2;",
+        "alu_add_sub = baseline_alu_result;",
         source, count=1)
     if replaced != 1:
         raise ValueError("Could not restore the baseline combinational ADD/SUB expression.")
@@ -103,6 +110,56 @@ def parse_power_uw(log: str) -> float:
     return float(values[3]) * 1e6
 
 
+def extract_critical_paths(log: str) -> str:
+    match = re.search(
+        r"=== CRITICAL_PATHS_BEGIN ===\\s*(.*?)\\s*=== CRITICAL_PATHS_END ===",
+        log, re.S)
+    if not match:
+        return "ERROR: OpenSTA critical-path report markers were not found.\\n"
+    return match.group(1).strip() + "\\n"
+
+
+def first_path_text(report: str) -> str:
+    starts = list(re.finditer(r"(?m)^Startpoint:", report))
+    if not starts:
+        return report
+    if len(starts) > 1:
+        return report[starts[0].start():starts[1].start()]
+    return report[starts[0].start():]
+
+
+def write_path_summary(log_dir: Path, designs: list[tuple[str, str]]) -> None:
+    rows = []
+    for label, marker in designs:
+        report_path = log_dir / f"{label}_critical_paths.rpt"
+        report = report_path.read_text() if report_path.exists() else ""
+        critical = first_path_text(report)
+        start = re.search(r"(?m)^Startpoint:\\s*(.+)$", critical)
+        end = re.search(r"(?m)^Endpoint:\\s*(.+)$", critical)
+        slack = re.search(
+            r"(?i)slack\\s*\\((?:VIOLATED|MET)\\)\\s*(-?[0-9]+(?:\\.[0-9]+)?)",
+            critical)
+        marker_seen = marker in critical if marker else False
+        rows.append({
+            "design": label,
+            "startpoint": start.group(1).strip() if start else "",
+            "endpoint": end.group(1).strip() if end else "",
+            "slack_ns": slack.group(1) if slack else "",
+            "adder_output_marker": marker,
+            "marker_visible_on_critical_path": (
+                "YES" if marker_seen else "NOT VISIBLE — inconclusive"),
+        })
+
+    out = log_dir / "critical_path_summary.csv"
+    fields = ["design", "startpoint", "endpoint", "slack_ns",
+              "adder_output_marker", "marker_visible_on_critical_path"]
+    with out.open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields)
+        writer.writeheader()
+        writer.writerows(rows)
+    print(f"Wrote {out}")
+
+
 def write_sta_tcl(path: Path, netlist: Path, top: str, lib: Path,
                   period_ns: float, output_load: float, activity: float,
                   driver_cell: str) -> None:
@@ -115,7 +172,9 @@ set_output_delay 0.0 -clock core_clk [all_outputs]
 set_driving_cell -lib_cell {driver_cell} [all_inputs -no_clocks]
 set_load {output_load} [all_outputs]
 set_power_activity -input -activity {activity} -duty 0.5
-report_checks -path_delay max -group_path_count 1 -digits 6
+puts "=== CRITICAL_PATHS_BEGIN ==="
+report_checks -path_delay max -group_path_count 5 -format full_clock_expanded -fields {slew cap input_pin net fanout} -digits 6
+puts "=== CRITICAL_PATHS_END ==="
 report_power -digits 9
 exit
 """)
@@ -168,15 +227,15 @@ def main() -> int:
     baseline_rtl.write_text(baseline_text)
 
     designs = [
-        ("baseline", "picorv32_baseline", baseline_rtl, []),
-        ("hybrid_3B_3C_2B", "picorv32_hybrid", hybrid_path, [adder_path]),
-        ("pure_8C", "picorv32_pure8c", pure8c_path, [pure8c_adder_path]),
+        ("baseline", "picorv32_baseline", baseline_rtl, [], "baseline_alu_result"),
+        ("hybrid_3B_3C_2B", "picorv32_hybrid", hybrid_path, [adder_path], "hybrid_alu_result"),
+        ("pure_8C", "picorv32_pure8c", pure8c_path, [pure8c_adder_path], "pure8c_alu_result"),
     ]
     yosys_version = run([args.yosys, "-V"]).strip()
     sta_version = run([args.sta, "-version"]).strip()
     rows = []
 
-    for label, top, core_rtl, extra_rtl in designs:
+    for label, top, core_rtl, extra_rtl, marker in designs:
         mapped = net_dir / f"{label}_mapped.v"
         ylog = log_dir / f"{label}_yosys.log"
         slog = log_dir / f"{label}_sta.log"
@@ -203,6 +262,8 @@ def main() -> int:
                           args.output_load, args.activity, args.driver_cell)
             sout = run([args.sta, "-exit", str(tcl)])
             slog.write_text(sout)
+            path_report = extract_critical_paths(sout)
+            (log_dir / f"{label}_critical_paths.rpt").write_text(path_report)
             delay = parse_delay_ps(sout)
             power = parse_power_uw(sout)
             row.update(area_um2=area, delay_ps=delay,
@@ -223,6 +284,8 @@ def main() -> int:
         writer = csv.DictWriter(handle, fieldnames=fields)
         writer.writeheader()
         writer.writerows(rows)
+
+    write_path_summary(log_dir, [(label, marker) for label, _, _, _, marker in designs])
 
     passed = sum(row["status"] == "PASS" for row in rows)
     print(f"\nWrote {out}; {passed}/{len(rows)} designs passed.")
