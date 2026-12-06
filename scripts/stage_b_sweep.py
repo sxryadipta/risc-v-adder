@@ -29,7 +29,7 @@ DEFAULT_DRIVER = "sky130_fd_sc_hd__buf_1"
 def run(cmd: list[str]) -> str:
     p = subprocess.run(cmd, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
     if p.returncode:
-        raise RuntimeError(f"Command failed ({p.returncode}): {' '.join(cmd)}\\n{p.stdout[-5000:]}")
+        raise RuntimeError(f"Command failed ({p.returncode}): {' '.join(cmd)}\n{p.stdout[-5000:]}")
     return p.stdout
 
 
@@ -52,16 +52,16 @@ def read_configs(path: Path, include_baselines: bool) -> list[str]:
 
 
 def yosys_area(log: str) -> float:
-    matches = re.findall(r"Chip area for top module .*?:\\s*([0-9.eE+-]+)", log)
+    matches = re.findall(r"Chip area for top module .*?:\s*([0-9.eE+-]+)", log)
     if not matches:
-        matches = re.findall(r"Chip area for module .*?:\\s*([0-9.eE+-]+)", log)
+        matches = re.findall(r"Chip area for module .*?:\s*([0-9.eE+-]+)", log)
     if not matches:
         raise ValueError("Could not parse Yosys chip area; inspect the saved Yosys log.")
     return float(matches[-1])
 
 
 def sta_delay_ps(log: str) -> float:
-    matches = re.findall(r"data arrival time\\s+(-?[0-9.eE+-]+)", log, re.I)
+    matches = re.findall(r"data arrival time\s+(-?[0-9.eE+-]+)", log, re.I)
     if not matches:
         raise ValueError("Could not parse OpenSTA data arrival time; inspect the saved STA log.")
     return float(matches[-1]) * 1000.0
@@ -69,10 +69,10 @@ def sta_delay_ps(log: str) -> float:
 
 def sta_power_uw(log: str) -> float:
     rows = [line for line in log.splitlines()
-            if re.match(r"^\\s*Total\\s+", line, re.I)]
+            if re.match(r"^\s*Total\s+", line, re.I)]
     if not rows:
         raise ValueError("Could not find report_power Total row; inspect the saved STA log.")
-    nums = re.findall(r"[-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?", rows[-1])
+    nums = re.findall(r"[-+]?[0-9]*\.?[0-9]+(?:[eE][-+]?[0-9]+)?", rows[-1])
     if len(nums) < 4:
         raise ValueError(f"Could not parse report_power Total row: {rows[-1]}")
     return float(nums[3]) * 1e6
@@ -173,7 +173,7 @@ def main() -> int:
         writer.writeheader()
         writer.writerows(rows)
     passed = sum(r["status"] == "PASS" for r in rows)
-    print(f"\\nWrote {out}; {passed}/{len(rows)} configurations passed.")
+    print(f"\nWrote {out}; {passed}/{len(rows)} configurations passed.")
     return 0 if passed == len(rows) else 1
 
 
