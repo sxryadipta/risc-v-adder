@@ -79,3 +79,39 @@ python3 scripts/processor_ppa.py
 ```
 
 The output results/ppa_riscv32.csv now contains three designs. Keep the same Yosys, OpenSTA, Sky130 Liberty, core parameters, clock period, activity, driver, and load across all three. The reported power is a pre-layout estimate. Inspect the STA reports and confirm the arithmetic cone lies on the critical path before attributing processor timing changes to the adder.
+
+
+## Critical-path provenance inspection
+
+The processor PPA flow now writes detailed OpenSTA max-path reports for the
+baseline, hybrid, and pure 8C designs under `build/processor_ppa/logs/`:
+
+- `baseline_critical_paths.rpt`
+- `hybrid_3B_3C_2B_critical_paths.rpt`
+- `pure_8C_critical_paths.rpt`
+- `critical_path_summary.csv`
+
+Each report contains the five worst expanded paths, including startpoint,
+endpoint, cell/pin sequence, net names, and slack. Kept ALU-result marker nets
+(`baseline_alu_result`, `hybrid_alu_result`, and `pure8c_alu_result`) help
+check whether the critical path crosses the corresponding ADD/SUB result
+boundary. A marker not appearing in the report is labelled inconclusive; it
+must not be treated as proof that the adder is absent from the path.
+
+After pulling the branch, regenerate the pure 8C RTL and rerun the same
+three-way PPA flow:
+
+```bash
+git switch ppa-analysis-isolated
+git pull origin ppa-analysis-isolated
+export SKY130_LIB=/tmp/sky130_tt.lib
+python3 scripts/build_riscv_hybrid.py
+python3 scripts/build_riscv_pure8c.py
+python3 scripts/processor_ppa.py
+```
+
+Review all three critical-path reports together. Compare startpoint, endpoint,
+slack, and the mapped cell/net sequence. The marker is a provenance aid, not
+by itself a complete proof of every gate's RTL origin. The marker attributes
+preserve named observation nets; rerun PPA after this change and keep these
+results separate from earlier CSV numbers.
