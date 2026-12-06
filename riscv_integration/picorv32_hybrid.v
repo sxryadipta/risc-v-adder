@@ -1226,7 +1226,7 @@ module picorv32_hybrid #(
 
 // Project integration: 32-bit add/sub datapath built from four 8-bit
 // 3B-3C-2B hybrid adder tiles. Subtraction uses B XOR 1 and carry-in 1.
-wire [31:0] hybrid_alu_result;
+(* keep = "true" *) wire [31:0] hybrid_alu_result;
 riscv_hybrid_alu_adder u_hybrid_alu_adder (
     .a(reg_op1),
     .b(reg_op2),
