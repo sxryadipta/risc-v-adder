@@ -132,7 +132,7 @@ def write_path_summary(log_dir: Path, designs: list[tuple[str, str]]) -> None:
         slack = re.search(
             r"(?i)slack\s*\((?:VIOLATED|MET)\)\s*(-?[0-9]+(?:\.[0-9]+)?)",
             critical)
-        marker_seen = marker in critical if marker else False
+        marker_seen = marker in report if marker else False
         rows.append({
             "design": label,
             "startpoint": start,
@@ -256,6 +256,8 @@ def main() -> int:
             sout = run([args.sta, "-exit", str(tcl)])
             slog.write_text(sout)
             path_report = extract_critical_paths(sout)
+            if path_report.startswith("ERROR:"):
+                raise RuntimeError(path_report.strip())
             (log_dir / f"{label}_critical_paths.rpt").write_text(path_report)
             delay = parse_delay_ps(sout)
             power = parse_power_uw(sout)
